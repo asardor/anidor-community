@@ -1,0 +1,47 @@
+name: Plugin list
+on:
+  push:
+    branches: [main]
+    paths: ['plugins/**', 'scripts/**']
+  pull_request:
+    paths: ['plugins/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The checking script comes from main, never from the pull request.
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/checkout@v4
+        with:
+          path: pr
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node ../base/scripts/build-index.mjs --check
+        working-directory: pr
+  build:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/build-index.mjs
+      - run: |
+          git config user.name "plugin-list"
+          git config user.email "plugin-list@users.noreply.github.com"
+          git add index.json
+          git diff --cached --quiet || git commit -m "Update the plugin list"
+          git push
